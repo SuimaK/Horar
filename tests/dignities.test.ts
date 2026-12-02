@@ -73,11 +73,10 @@ describe('существенные достоинства', () => {
     expect(kinds('jupiter', 'leo', 2, 'night').items[0]).toMatchObject({ kind: 'triplicity', points: 3 });
   });
 
-  it('Венера в 27° Рыб днём: экзальтация и триплицитет', () => {
-    const d = kinds('venus', 'pisces', 27, 'day');
-    expect(d.items.map((i) => i.kind)).toEqual(['exaltation', 'triplicity']);
-    expect(d.score).toBe(7);
+  it('Венера в 27° Рыб: экзальтация, водный триплицитет у Марса', () => {
+    expect(kinds('venus', 'pisces', 27, 'day').items.map((i) => i.kind)).toEqual(['exaltation']);
     expect(kinds('venus', 'pisces', 27, 'night').score).toBe(4);
+    expect(kinds('mars', 'pisces', 27, 'day').items.map((i) => i.kind)).toEqual(['triplicity', 'face']);
   });
 
   it('Сатурн в 10° Овна ночью: падение и перегрин', () => {
@@ -96,8 +95,8 @@ describe('существенные достоинства', () => {
     expect(kinds('mercury', 'virgo', 25, 'night').items.map((i) => i.kind)).toEqual(['domicile', 'exaltation', 'face']);
   });
 
-  it('водный триплицитет по Дорофею: Венера днём, Марс ночью', () => {
-    expect(triplicityRuler('cancer', 'day')).toBe('venus');
+  it('водный триплицитет по Лилли: Марс и днём, и ночью', () => {
+    expect(triplicityRuler('cancer', 'day')).toBe('mars');
     expect(triplicityRuler('scorpio', 'night')).toBe('mars');
   });
 

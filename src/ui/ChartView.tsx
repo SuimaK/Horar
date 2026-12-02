@@ -136,7 +136,7 @@ function PlanetsTable({ chart }: { chart: Chart }) {
         })}
       </ul>
       <p class="hint muted">
-        Термы: {TERMS[chart.settings.terms].name}. Триплицитет: по Дорофею, управитель по секте карты. Балл — сумма слагаемых, без оценок.
+        Термы: {TERMS[chart.settings.terms].name}. Триплицитет: управитель по секте карты, водный — Марс (по Лилли). Балл — сумма слагаемых, без оценок.
       </p>
     </div>
   );
