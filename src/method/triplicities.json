@@ -1,0 +1,12 @@
+{
+  "table": "triplicities",
+  "version": "1.1",
+  "description": "Управители триплицитетов: дневной, ночной и участвующий. Достоинство по триплицитету даёт дневной или ночной управитель по секте карты (ТЗ 3.5).",
+  "note": "Огненный, земной и воздушный совпадают у Дорофея и Лилли. Водный — по Лилли (решение заказчика 02.12.2026): Марс и днём, и ночью; у Дорофея днём Венера, ночью Марс.",
+  "rows": [
+    { "element": "fire", "name": "огненный", "day": "sun", "night": "jupiter", "participating": "saturn", "source": "Дорофей Сидонский, «Carmen Astrologicum», кн. I, гл. 1" },
+    { "element": "earth", "name": "земной", "day": "venus", "night": "moon", "participating": "mars", "source": "Дорофей Сидонский, «Carmen Astrologicum», кн. I, гл. 1" },
+    { "element": "air", "name": "воздушный", "day": "saturn", "night": "mercury", "participating": "jupiter", "source": "Дорофей Сидонский, «Carmen Astrologicum», кн. I, гл. 1" },
+    { "element": "water", "name": "водный", "day": "mars", "night": "mars", "participating": "moon", "source": "Лилли, «Христианская астрология», кн. I, таблица существенных достоинств (с. 104)" }
+  ]
+}
