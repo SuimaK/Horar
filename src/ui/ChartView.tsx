@@ -16,6 +16,7 @@ import { diff180, unixMsFromJd } from '../core/astro/math';
 import { naiveMsToWall, wallTimeAt } from '../core/time/zoned';
 import { formatDate, formatTime } from '../core/time/format';
 import { Wheel, WheelLegend } from './Wheel';
+import { describeAsThing, describePlanet, houseDescription, planetFacts, signDescription } from '../interpretation';
 import { browserStore } from './ephemeris';
 
 interface Props {
@@ -147,6 +148,11 @@ function ChartBody({ chart, facts, moment, showSeparating, onToggle }: { chart: 
         <summary>Дома</summary>
         <HousesTable chart={chart} />
       </details>
+
+      <details class="houses-details">
+        <summary>Знаки</summary>
+        <SignsReference />
+      </details>
     </>
   );
 }
@@ -219,6 +225,7 @@ function PlanetsTable({ chart, facts, local }: { chart: Chart; facts: TimeFacts 
                   <span>{dig}{cond?.solar ? `; ${SOLAR[cond.solar]}` : ''}</span>
                 </div>
               )}
+              {o.dignities && <PlanetDescriptionBlock planet={o.id as ClassicalPlanet} chart={chart} facts={facts} />}
             </li>
           );
         })}
@@ -228,6 +235,90 @@ function PlanetsTable({ chart, facts, local }: { chart: Chart; facts: TimeFacts 
         {' '}Термы: {TERMS[chart.settings.terms].name}. Триплицитет: управитель по секте карты, водный — Марс (по Лилли). Орбисы — сумма полуорбисов по Лилли.
       </p>
     </div>
+  );
+}
+
+const LEVEL: Record<string, string> = { strong: 'сильна', moderate: 'средняя', weak: 'слаба' };
+
+function PlanetDescriptionBlock({ planet, chart, facts }: { planet: ClassicalPlanet; chart: Chart; facts: TimeFacts | null }) {
+  const f = planetFacts(planet, chart, facts);
+  const d = describePlanet(f);
+  const t = describeAsThing(f);
+  return (
+    <details class="desc">
+      <summary>Описание</summary>
+      <div class="desc-body">
+        <p>{d.sign}</p>
+        <p>{d.house}</p>
+        {d.essential.map((x) => <p key={x}>{x}</p>)}
+        <h4>Состояние</h4>
+        {d.accidental.map((x) => <p key={x}>{x}</p>)}
+        <h4>Сила: по существу — {LEVEL[d.essentialLevel]}, по положению — {LEVEL[d.accidentalLevel]}</h4>
+        {d.summary.map((x) => <p key={x}>{x}</p>)}
+        <details class="desc desc-inner">
+          <summary>Как вещь и место</summary>
+          <div class="desc-body">
+            <p>{t.object} {t.qualities}</p>
+            <p>{t.form}</p>
+            <ul>{t.place.map((x) => <li key={x}>{x}</li>)}</ul>
+            <p>{t.height} {t.distance}</p>
+            <p>{t.direction}</p>
+            <p>{t.state}</p>
+            {t.notes.map((x) => <p key={x}>{x}</p>)}
+          </div>
+        </details>
+      </div>
+    </details>
+  );
+}
+
+function HouseDescriptionBlock({ house }: { house: number }) {
+  const h = houseDescription(house);
+  return (
+    <details class="desc">
+      <summary>Описание дома</summary>
+      <div class="desc-body">
+        <p>{h.summary}</p>
+        <dl class="desc-list">
+          <dt>Люди</dt><dd>{h.people}</dd>
+          <dt>Дела</dt><dd>{h.matters}</dd>
+          <dt>Вещи</dt><dd>{h.things}</dd>
+          <dt>Места</dt><dd>{h.places}</dd>
+          <dt>Тело</dt><dd>{h.body}</dd>
+          <dt>Цвет</dt><dd>{h.colour}</dd>
+          <dt>Соответствия</dt><dd>{h.natural}</dd>
+        </dl>
+      </div>
+    </details>
+  );
+}
+
+function SignsReference() {
+  return (
+    <ul class="rows" aria-label="Знаки">
+      {SIGNS.map((s) => {
+        const d = signDescription(s.sign);
+        return (
+          <li key={s.sign} class="row-item">
+            <details class="desc">
+              <summary>{s.name}</summary>
+              <div class="desc-body">
+                <p>{d.summary}</p>
+                <dl class="desc-list">
+                  <dt>Природа</dt><dd>{d.nature}</dd>
+                  <dt>Род знака</dt><dd>{d.kind}</dd>
+                  <dt>Форма и размер</dt><dd>{d.form}</dd>
+                  <dt>Тело</dt><dd>{d.body}</dd>
+                  <dt>Цвет</dt><dd>{d.colour}</dd>
+                  <dt>Места</dt><dd>{d.places}</dd>
+                  <dt>Направление</dt><dd>{d.direction[0].toUpperCase() + d.direction.slice(1)}</dd>
+                </dl>
+              </div>
+            </details>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -269,6 +360,7 @@ function HousesTable({ chart }: { chart: Chart }) {
               <span>в доме: {h.objects.map(objectName).join(', ') || 'нет объектов'}</span>
               {h.intercepted.length > 0 && <span>перехвачен: {h.intercepted.map(name).join(', ')}</span>}
             </div>
+            <HouseDescriptionBlock house={h.number} />
           </li>
         );
       })}
