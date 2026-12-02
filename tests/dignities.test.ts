@@ -65,28 +65,25 @@ describe('существенные достоинства', () => {
     expect(termRuler(lonOf('sagittarius', 27), 'ptolemaic')).toBe('mars');
     const d = kinds('mars', 'sagittarius', 27, 'night');
     expect(d.items.map((i) => i.kind)).toEqual(['term']);
-    expect(d.score).toBe(2);
   });
 
   it('пример ТЗ 4.2: Юпитер во Льве ночью — ночной управитель огненного триплицитета (+3)', () => {
     expect(triplicityRuler('leo', 'night')).toBe('jupiter');
-    expect(kinds('jupiter', 'leo', 2, 'night').items[0]).toMatchObject({ kind: 'triplicity', points: 3 });
+    expect(kinds('jupiter', 'leo', 2, 'night').items[0]).toMatchObject({ kind: 'triplicity', detail: 'night' });
   });
 
   it('Венера в 27° Рыб: экзальтация, водный триплицитет у Марса', () => {
     expect(kinds('venus', 'pisces', 27, 'day').items.map((i) => i.kind)).toEqual(['exaltation']);
-    expect(kinds('venus', 'pisces', 27, 'night').score).toBe(4);
     expect(kinds('mars', 'pisces', 27, 'day').items.map((i) => i.kind)).toEqual(['triplicity', 'face']);
   });
 
   it('Сатурн в 10° Овна ночью: падение и перегрин', () => {
     const d = kinds('saturn', 'aries', 10, 'night');
     expect(d.items.map((i) => i.kind)).toEqual(['fall', 'peregrine']);
-    expect(d.score).toBe(-9);
   });
 
   it('Марс в 15° Весов днём: изгнание и перегрин', () => {
-    expect(kinds('mars', 'libra', 15, 'day').score).toBe(-10);
+    expect(kinds('mars', 'libra', 15, 'day').items.map((i) => i.kind)).toEqual(['detriment', 'peregrine']);
   });
 
   it('Меркурий в Деве: обитель, экзальтация, термы или фас', () => {
@@ -107,14 +104,13 @@ describe('существенные достоинства', () => {
     expect(faceRuler(lonOf('pisces', 29.9999))).toBe('mars');
   });
 
-  it('7 планет × 360° × дневная/ночная: перегрин тогда и только тогда, когда нет положительных достоинств', () => {
+  it('7 планет × 360° × дневная/ночная: перегрин тогда и только тогда, когда нет ни одного из пяти достоинств', () => {
     for (const p of PLANETS)
       for (let deg = 0; deg < 360; deg++)
         for (const sect of ['day', 'night'] as const) {
           const d = essentialDignities(p, deg + 0.5, sect, 'ptolemaic');
-          const positive = d.items.some((i) => i.points > 0);
+          const positive = d.items.some((i) => ['domicile', 'exaltation', 'triplicity', 'term', 'face'].includes(i.kind));
           expect(d.items.some((i) => i.kind === 'peregrine')).toBe(!positive);
-          expect(d.score).toBe(d.items.reduce((a, b) => a + b.points, 0));
         }
   });
 });

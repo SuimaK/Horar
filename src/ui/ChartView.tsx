@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { computeChart, dignitiesForSect, type Chart, type ChartObject, type ChartSettings } from '../core/astro/chart';
+import type { Dignities } from '../core/astro/dignities';
 import { HouseGridError, HOUSE_SYSTEMS } from '../core/astro/houses';
 import { jdFromUnixMs } from '../core/astro/math';
 import {
-  dignityLabel, dms, formatSpeed, formatZodiacal, objectName, objectSymbol, roman, signedPoints, zodiacal,
+  dignityLabel, dms, formatSpeed, formatZodiacal, objectName, objectSymbol, roman, zodiacal,
 } from '../core/format/astro';
 import type { ChartMoment } from '../core/input/chart-input';
 import { checkLine } from '../core/input/check-line';
@@ -93,15 +94,10 @@ function ChartHeader({ chart, moment }: { chart: Chart; moment: ChartMoment }) {
 
 function dignityText(o: ChartObject, chart: Chart) {
   if (!o.dignities) return null;
-  const list = (d: { items: { kind: string; points: number; detail?: string }[] }) =>
-    d.items.map((i) => `${dignityLabel(i as never)} ${signedPoints(i.points)}`).join(', ');
+  const list = (d: Dignities) => d.items.map(dignityLabel).join(', ');
   const d = dignitiesForSect(o, chart.sect.sect);
-  if (d) return { text: list(d), score: signedPoints(d.score) };
-  const { day, night } = o.dignities;
-  return {
-    text: `днём: ${list(day)}; ночью: ${list(night)}`,
-    score: `${signedPoints(day.score)} / ${signedPoints(night.score)}`,
-  };
+  if (d) return list(d);
+  return `днём: ${list(o.dignities.day)}; ночью: ${list(o.dignities.night)}`;
 }
 
 function PlanetsTable({ chart }: { chart: Chart }) {
@@ -127,8 +123,7 @@ function PlanetsTable({ chart }: { chart: Chart }) {
               </div>
               {dig && (
                 <div class="row-meta">
-                  <span>{dig.text}</span>
-                  <span class="mono score" title="Сумма баллов существенных достоинств">{dig.score}</span>
+                  <span>{dig}</span>
                 </div>
               )}
             </li>
@@ -136,7 +131,7 @@ function PlanetsTable({ chart }: { chart: Chart }) {
         })}
       </ul>
       <p class="hint muted">
-        Термы: {TERMS[chart.settings.terms].name}. Триплицитет: управитель по секте карты, водный — Марс (по Лилли). Балл — сумма слагаемых, без оценок.
+        Термы: {TERMS[chart.settings.terms].name}. Триплицитет: управитель по секте карты, водный — Марс (по Лилли).
       </p>
     </div>
   );

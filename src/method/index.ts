@@ -1,5 +1,4 @@
 /** Таблицы метода (ТЗ 6.2: во внешних JSON с источником каждой строки). */
-import dignityScores from './dignity-scores.json';
 import faces from './faces.json';
 import planets from './planets.json';
 import signs from './signs.json';
@@ -50,14 +49,10 @@ export const TERMS = terms.systems as unknown as Record<
   { name: string; source: string; rows: Record<SignId, [number, ClassicalPlanet][]> }
 >;
 export const FACES = faces as unknown as { source: string; rows: Record<SignId, ClassicalPlanet[]> };
-export const SCORES = dignityScores as {
-  source: string;
-  rows: Record<'domicile' | 'exaltation' | 'triplicity' | 'term' | 'face' | 'detriment' | 'fall' | 'peregrine', number>;
-};
 export const PLANET_INFO = planets.rows as PlanetInfo[];
 
 export const METHOD_TABLE_VERSIONS: Record<string, string> = Object.fromEntries(
-  [signs, triplicities, terms, faces, dignityScores, planets].map((t) => [t.table, t.version]),
+  [signs, triplicities, terms, faces, planets].map((t) => [t.table, t.version]),
 );
 
 export const signIndex = (lon: number) => Math.floor((((lon % 360) + 360) % 360) / 30) % 12;

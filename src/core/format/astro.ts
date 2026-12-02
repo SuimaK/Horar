@@ -52,5 +52,3 @@ export function dignityLabel(d: DignityItem): string {
     case 'peregrine': return 'перегрин';
   }
 }
-
-export const signedPoints = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');

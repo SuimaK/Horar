@@ -64,7 +64,8 @@ describe('карта', () => {
     expect(at(30).sect.sect).toBe('day');
     // при неопределённой секте достоинства показываются в двух вариантах, если различаются
     for (const o of s.objects.filter((x) => x.dignities)) {
-      const same = o.dignities!.day.score === o.dignities!.night.score;
+      const k = (d: { items: { kind: string }[] }) => d.items.map((i) => i.kind).join();
+      const same = k(o.dignities!.day) === k(o.dignities!.night);
       if (!same) expect(dignitiesForSect(o, null)).toBeNull();
     }
   });

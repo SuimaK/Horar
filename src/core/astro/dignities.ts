@@ -1,6 +1,9 @@
-/** Существенные достоинства (ТЗ 3.5). Итог — сумма с разбивкой, без оценок. */
+/**
+ * Существенные достоинства и слабости (ТЗ 3.5) как перечень фактов.
+ * Баллы не считаются (решение заказчика 02.12.2026).
+ */
 import {
-  FACES, SCORES, SIGNS, TERMS, TRIPLICITIES, signIndex,
+  FACES, SIGNS, TERMS, TRIPLICITIES, signIndex,
   type ClassicalPlanet, type SignId, type TermSystem,
 } from '../../method';
 
@@ -8,14 +11,12 @@ export type DignityKind = 'domicile' | 'exaltation' | 'triplicity' | 'term' | 'f
 
 export interface DignityItem {
   kind: DignityKind;
-  points: number;
   /** Чей это знак, терм и т. д. (для триплицитета — дневной/ночной). */
   detail?: string;
 }
 
 export interface Dignities {
   items: DignityItem[];
-  score: number;
 }
 
 export type Sect = 'day' | 'night';
@@ -43,17 +44,17 @@ export function triplicityRuler(sign: SignId, sect: Sect): ClassicalPlanet {
 export function essentialDignities(planet: ClassicalPlanet, lon: number, sect: Sect, terms: TermSystem): Dignities {
   const s = SIGNS[signIndex(lon)];
   const items: DignityItem[] = [];
-  const P = SCORES.rows;
-  if (s.domicile === planet) items.push({ kind: 'domicile', points: P.domicile });
-  if (s.exaltation?.planet === planet) items.push({ kind: 'exaltation', points: P.exaltation });
-  if (triplicityRuler(s.sign, sect) === planet) items.push({ kind: 'triplicity', points: P.triplicity, detail: sect });
-  if (termRuler(lon, terms) === planet) items.push({ kind: 'term', points: P.term });
-  if (faceRuler(lon) === planet) items.push({ kind: 'face', points: P.face });
+  if (s.domicile === planet) items.push({ kind: 'domicile' });
+  if (s.exaltation?.planet === planet) items.push({ kind: 'exaltation' });
+  if (triplicityRuler(s.sign, sect) === planet) items.push({ kind: 'triplicity', detail: sect });
+  if (termRuler(lon, terms) === planet) items.push({ kind: 'term' });
+  if (faceRuler(lon) === planet) items.push({ kind: 'face' });
   const positive = items.length > 0;
-  if (s.detriment === planet) items.push({ kind: 'detriment', points: P.detriment });
-  if (s.fall === planet) items.push({ kind: 'fall', points: P.fall });
-  if (!positive) items.push({ kind: 'peregrine', points: P.peregrine });
-  return { items, score: items.reduce((a, b) => a + b.points, 0) };
+  if (s.detriment === planet) items.push({ kind: 'detriment' });
+  if (s.fall === planet) items.push({ kind: 'fall' });
+  // Перегрин — нет ни одного из пяти достоинств (ТЗ 3.5).
+  if (!positive) items.push({ kind: 'peregrine' });
+  return { items };
 }
 
 /** Кто принимает планету в точке lon: управители по каждому достоинству. */

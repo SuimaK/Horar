@@ -177,5 +177,6 @@ export function dignitiesForSect(o: ChartObject, sect: Sect | null): Dignities |
   if (!o.dignities) return null;
   if (sect) return o.dignities[sect];
   const { day, night } = o.dignities;
-  return day.score === night.score && day.items.length === night.items.length ? day : null;
+  const key = (d: Dignities) => d.items.map((i) => i.kind).join(',');
+  return key(day) === key(night) ? day : null;
 }
