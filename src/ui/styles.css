@@ -271,3 +271,16 @@ button.toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--a
 .moon-seq { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.875rem; }
 .moon-seq li { display: grid; grid-template-columns: 110px 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
 .moon-seq li.past { color: var(--muted); }
+
+/* Описания планет, домов и знаков */
+.desc { margin-top: 6px; }
+.desc > summary { cursor: pointer; color: var(--accent); font-size: 0.875rem; }
+.desc-body { font-size: 0.9375rem; line-height: 1.5; padding: 4px 0 2px; }
+.desc-body p { margin: 6px 0; }
+.desc-body h4 { margin: 12px 0 4px; font-size: 0.875rem; font-weight: 600; }
+.desc-body ul { margin: 6px 0; padding-left: 18px; }
+.desc-inner { margin-top: 10px; }
+.desc-list { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; }
+.desc-list dt { color: var(--muted); }
+.desc-list dd { margin: 0; }
+@media (max-width: 420px) { .desc-list { grid-template-columns: 1fr; } .desc-list dd { margin-bottom: 6px; } }
