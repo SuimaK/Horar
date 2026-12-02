@@ -1,15 +1,25 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_SETTINGS, type ChartSettings } from '../core/astro/chart';
 import type { ChartMoment } from '../core/input/chart-input';
 import { BuildForm } from './BuildForm';
 import { ChartView } from './ChartView';
-import { loadSettings, saveSettings } from './storage';
+import { loadSettings, loadTheme, saveSettings, saveTheme, type Theme } from './storage';
 
 export const DISCLAIMER = 'Описание геометрии карты по правилам традиционной астрологии. Не является прогнозом и рекомендацией.';
 
 export function App() {
   const [moment, setMoment] = useState<ChartMoment | null>(null);
   const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(DEFAULT_SETTINGS));
+
+  const [theme, setTheme] = useState<Theme>(loadTheme);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  const toggleTheme = () => {
+    const t: Theme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(t);
+    saveTheme(t);
+  };
 
   const changeSettings = (s: ChartSettings) => {
     setSettings(s);
@@ -19,8 +29,17 @@ export function App() {
   return (
     <div class="app">
       <header class="app-header">
-        <h1>Хорар</h1>
-        <p class="subtitle">Карта неба на момент и место</p>
+        <div class="app-title">
+          <h1>Хорар</h1>
+          <p class="subtitle">Карта неба на момент и место</p>
+        </div>
+        <button type="button" class="theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'} title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}>
+          {theme === 'dark' ? (
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+          ) : (
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
+          )}
+        </button>
       </header>
       <main>
         {moment && <ChartView moment={moment} settings={settings} onSettings={changeSettings} onEdit={() => setMoment(null)} />}

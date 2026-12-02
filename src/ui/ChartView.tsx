@@ -11,7 +11,11 @@ import { checkLine } from '../core/input/check-line';
 import { ELEMENT_NAMES, MODALITY_NAMES, ORBS, SIGNS, TERMS, signOf, type ClassicalPlanet } from '../method';
 import { findAspects, type Aspect } from '../core/astro/aspects';
 import { planetCondition } from '../core/astro/condition';
-import { Wheel } from './Wheel';
+import { computeTimeFacts, speedClass, timeFactsRange, type TimeFacts } from '../core/astro/timefacts';
+import { diff180, unixMsFromJd } from '../core/astro/math';
+import { naiveMsToWall, wallTimeAt } from '../core/time/zoned';
+import { formatDate, formatTime } from '../core/time/format';
+import { Wheel, WheelLegend } from './Wheel';
 import { browserStore } from './ephemeris';
 
 interface Props {
@@ -21,7 +25,7 @@ interface Props {
   onEdit: () => void;
 }
 
-type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; chart: Chart };
+type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; chart: Chart; facts: TimeFacts | null };
 
 export function ChartView({ moment, settings, onSettings, onEdit }: Props) {
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -34,7 +38,17 @@ export function ChartView({ moment, settings, onSettings, onEdit }: Props) {
       .then(async (store) => {
         await store.ensure(jd);
         const chart = computeChart(moment, settings, store);
-        if (!cancelled) setState({ kind: 'ok', chart });
+        // Станции, Луна до выхода из знака, часы — нужны соседние годы таблиц.
+        let facts: TimeFacts | null = null;
+        try {
+          const [lo, hi] = store.range;
+          const [a, b] = timeFactsRange(jd);
+          await store.ensure(Math.max(lo, a), Math.min(hi - 1e-6, b));
+          facts = computeTimeFacts(chart, store);
+        } catch {
+          facts = null;
+        }
+        if (!cancelled) setState({ kind: 'ok', chart, facts });
       })
       .catch((e: unknown) => {
         if (cancelled) return;
@@ -63,7 +77,7 @@ export function ChartView({ moment, settings, onSettings, onEdit }: Props) {
       {state.kind === 'ok' && (
         <>
           <ChartHeader chart={state.chart} moment={moment} />
-          <ChartBody chart={state.chart} showSeparating={showSeparating} onToggle={() => setShowSeparating((v) => !v)} />
+          <ChartBody chart={state.chart} facts={state.facts} moment={moment} showSeparating={showSeparating} onToggle={() => setShowSeparating((v) => !v)} />
         </>
       )}
 
@@ -99,13 +113,17 @@ function dignityText(o: ChartObject, chart: Chart) {
   return `днём: ${list(o.dignities.day)}; ночью: ${list(o.dignities.night)}`;
 }
 
-function ChartBody({ chart, showSeparating, onToggle }: { chart: Chart; showSeparating: boolean; onToggle: () => void }) {
+function ChartBody({ chart, facts, moment, showSeparating, onToggle }: { chart: Chart; facts: TimeFacts | null; moment: ChartMoment; showSeparating: boolean; onToggle: () => void }) {
+  const local = localFormatter(moment);
   const all = findAspects(chart.objects);
   const aspects = showSeparating ? all : all.filter((a) => a.phase !== 'separating');
   const separatingCount = all.filter((a) => a.phase === 'separating').length;
   return (
     <>
-      <Wheel chart={chart} aspects={aspects} />
+      <div class="wheel-box">
+        <Wheel chart={chart} aspects={aspects} />
+      </div>
+      <WheelLegend />
       <button type="button" class="secondary toggle" aria-pressed={showSeparating} onClick={onToggle}>
         {showSeparating ? 'Скрыть расходящиеся аспекты' : `Показать расходящиеся аспекты (${separatingCount})`}
       </button>
@@ -114,7 +132,13 @@ function ChartBody({ chart, showSeparating, onToggle }: { chart: Chart; showSepa
       <AspectList aspects={aspects} />
 
       <h3>Планеты</h3>
-      <PlanetsTable chart={chart} />
+      <PlanetsTable chart={chart} facts={facts} local={local} />
+
+      <h3>Луна</h3>
+      <MoonSection chart={chart} facts={facts} local={local} />
+
+      <h3>День и час</h3>
+      <DayHour chart={chart} facts={facts} local={local} />
 
       <h3>Стихии и кресты</h3>
       <Balance chart={chart} />
@@ -158,7 +182,7 @@ function AspectList({ aspects }: { aspects: Aspect[] }) {
 const HOUSE_CLASS: Record<string, string> = { angular: 'угловой', succedent: 'последующий', cadent: 'падающий' };
 const SOLAR: Record<string, string> = { cazimi: 'казими (в сердце Солнца)', combust: 'сожжение', under_beams: 'под лучами Солнца' };
 
-function PlanetsTable({ chart }: { chart: Chart }) {
+function PlanetsTable({ chart, facts, local }: { chart: Chart; facts: TimeFacts | null; local: LocalFmt }) {
   return (
     <div>
       <ul class="rows" aria-label="Планеты и точки">
@@ -182,7 +206,12 @@ function PlanetsTable({ chart }: { chart: Chart }) {
               </div>
               {o.speed !== undefined && !o.id.includes('node') && (
                 <div class="row-meta">
-                  <span class="mono">{o.retrograde ? 'ретроградный' : 'прямой'}, {formatSpeed(o.speed)} в сутки</span>
+                  <span>{motionText(o, facts, local)}</span>
+                </div>
+              )}
+              {o.dignities && extraFacts(o, chart).length > 0 && (
+                <div class="row-meta">
+                  <span>{extraFacts(o, chart).join('; ')}</span>
                 </div>
               )}
               {dig && (
@@ -195,7 +224,8 @@ function PlanetsTable({ chart }: { chart: Chart }) {
         })}
       </ul>
       <p class="hint muted">
-        Термы: {TERMS[chart.settings.terms].name}. Триплицитет: управитель по секте карты, водный — Марс (по Лилли). Орбисы — сумма полуорбисов по Лилли.
+        Скорость сравнивается со средней суточной: медленная — меньше 0,8 средней, быстрая — больше 1,2 (соглашение проекта). Станция — в пределах суток от момента разворота.
+        {' '}Термы: {TERMS[chart.settings.terms].name}. Триплицитет: управитель по секте карты, водный — Марс (по Лилли). Орбисы — сумма полуорбисов по Лилли.
       </p>
     </div>
   );
@@ -280,5 +310,116 @@ function SettingsPanel({ settings, onChange }: { settings: ChartSettings; onChan
         Ночная инверсия Парса Фортуны (Асц + Солнце − Луна)
       </label>
     </details>
+  );
+}
+
+type LocalFmt = (jd: number, withYear?: boolean) => string;
+
+/** Местное время карты для моментов в днях JD (по поясу места или ручному смещению). */
+function localFormatter(moment: ChartMoment): LocalFmt {
+  return (jd, withYear = false) => {
+    const ms = unixMsFromJd(jd);
+    const w = moment.timeZone ? wallTimeAt(ms, moment.timeZone) : naiveMsToWall(ms + moment.offsetSeconds * 1000);
+    const d = formatDate(w);
+    return `${withYear ? d : d.slice(0, 5)} ${formatTime({ ...w, second: 0 }, false)}`;
+  };
+}
+
+const SPEED_CLASS: Record<string, string> = { slow: 'медленная', average: 'средняя', fast: 'быстрая' };
+
+function motionText(o: ChartObject, facts: TimeFacts | null, local: LocalFmt): string {
+  const st = facts?.stations[o.id as ClassicalPlanet];
+  const motion = st?.stationary ? 'стационарный' : o.retrograde ? 'ретроградный' : 'прямой';
+  const parts = [`${motion}, ${formatSpeed(o.speed!)} в сутки`];
+  const sc = speedClass(o.id, o.speed!);
+  if (sc) parts.push(`скорость ${SPEED_CLASS[sc.cls]} (${sc.ratio.toFixed(2).replace('.', ',')} средней)`);
+  if (st?.nearest) {
+    const when = st.nearest.jd < facts!.jd ? 'была' : 'будет';
+    parts.push(`ближайшая станция ${st.nearest.kind === 'retrograde' ? 'перед попятным' : 'перед прямым'} движением ${when} ${local(st.nearest.jd, true)}`);
+  }
+  return parts.join('; ');
+}
+
+/** Восточность/западность и соединение с узлами (ТЗ 3.6). */
+function extraFacts(o: ChartObject, chart: Chart): string[] {
+  const out: string[] = [];
+  const sun = chart.objects.find((x) => x.id === 'sun')!;
+  if (o.id !== 'sun' && o.id !== 'moon') {
+    out.push(diff180(o.lon - sun.lon) < 0 ? 'восточная (восходит до Солнца)' : 'западная (восходит после Солнца)');
+  }
+  for (const n of chart.objects.filter((x) => x.id.includes('node'))) {
+    const d = Math.abs(diff180(o.lon - n.lon));
+    if (d <= 5) out.push(`в соединении с узлом: ${objectName(n.id)}, ${dms(d, false)}`);
+  }
+  return out;
+}
+
+const ASPECT_NAME = (id: string) => ORBS.aspects.find((x) => x.id === id)!.name;
+
+function MoonSection({ chart, facts, local }: { chart: Chart; facts: TimeFacts | null; local: LocalFmt }) {
+  if (!facts) return <p class="muted">Не удалось рассчитать движение Луны.</p>;
+  const m = facts.moon;
+  const moon = chart.objects.find((o) => o.id === 'moon')!;
+  const sign = signOf(moon.lon);
+  const pct = Math.round(m.illumination * 100);
+  return (
+    <div class="facts">
+      <p>
+        {m.waxing ? 'Растущая' : 'Убывающая'} Луна, угол фазы {dms(m.phaseAngle, false)}, освещено {pct}% диска.
+        {m.viaCombusta && ' Луна в «сожжённом пути» (15° Весов — 15° Скорпиона).'}
+      </p>
+      <p>
+        Знак: {sign.name}, Луна в нём с {local(m.signIngress)} до {local(m.signEgress)}.
+      </p>
+      <p>
+        Последний аспект в знаке: {m.last ? `${ASPECT_NAME(m.last.type)} — ${objectName(m.last.planet)}, ${local(m.last.jd)}` : 'в этом знаке ещё не было'}.
+        {' '}Следующий: {m.next ? `${ASPECT_NAME(m.next.type)} — ${objectName(m.next.planet)}, ${local(m.next.jd)}` : 'нет до выхода из знака'}.
+      </p>
+      {m.voidOfCourse && (
+        <p class="note-strong">
+          Луна без курса: с {local(m.voidOfCourse.from)} до {local(m.voidOfCourse.to)} нет точных птолемеевых аспектов с семью планетами.
+        </p>
+      )}
+      {m.events.length > 0 && (
+        <ol class="moon-seq">
+          {m.events.map((e) => (
+            <li key={`${e.jd}`} class={e.jd <= chart.jdUt ? 'past' : ''}>
+              <span class="mono">{local(e.jd)}</span>
+              <span>
+                <span class={`asp-sym asp-${e.type}`} aria-hidden="true">{ORBS.aspects.find((x) => x.id === e.type)!.symbol}</span> {ASPECT_NAME(e.type)} —{' '}
+                <span class="glyph" aria-hidden="true">{objectSymbol(e.planet)}</span> {objectName(e.planet)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+const DAY_NAMES: Record<string, string> = {
+  sun: 'Солнца', moon: 'Луны', mars: 'Марса', mercury: 'Меркурия', jupiter: 'Юпитера', venus: 'Венеры', saturn: 'Сатурна',
+};
+
+function DayHour({ chart, facts, local }: { chart: Chart; facts: TimeFacts | null; local: LocalFmt }) {
+  const ascDeg = chart.angles.asc % 30;
+  const ascRuler = SIGNS[Math.floor(chart.angles.asc / 30)].domicile;
+  const h = facts?.hour;
+  return (
+    <div class="facts">
+      {h ? (
+        <>
+          <p>
+            День {DAY_NAMES[h.dayRuler]}, {h.isDay ? 'дневной' : 'ночной'} час {h.isDay ? h.hour : h.hour - 12} из 12 — час {DAY_NAMES[h.hourRuler]} ({local(h.hourStart)}–{local(h.hourEnd).slice(6)}).
+          </p>
+          <p class="muted">Восход {local(h.sunrise)}, закат {local(h.sunset)} (верхний край Солнца, рефракция 34′). Порядок халдейский.</p>
+          {h.hourRuler === ascRuler && <p class="note-strong">Управитель часа — он же управитель Асцендента ({objectName(ascRuler)}).</p>}
+        </>
+      ) : (
+        <p class="muted">Планетный час не определяется: в этот день Солнце не восходит или не заходит.</p>
+      )}
+      {ascDeg < 3 && <p>Ранний Асцендент: {dms(ascDeg, false)} знака (меньше 3°).</p>}
+      {ascDeg > 27 && <p>Поздний Асцендент: {dms(ascDeg, false)} знака (больше 27°).</p>}
+    </div>
   );
 }

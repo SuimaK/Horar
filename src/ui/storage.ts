@@ -50,3 +50,25 @@ export function saveSettings(s: object): void {
     /* хранилище недоступно — пропускаем */
   }
 }
+
+export type Theme = 'light' | 'dark';
+const THEME_KEY = 'horar.theme.v1';
+
+/** Тема: сохранённая вручную или по системной настройке. */
+export function loadTheme(): Theme {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    if (v === 'light' || v === 'dark') return v;
+  } catch {
+    /* хранилище недоступно */
+  }
+  return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+export function saveTheme(t: Theme): void {
+  try {
+    localStorage.setItem(THEME_KEY, t);
+  } catch {
+    /* хранилище недоступно — пропускаем */
+  }
+}
