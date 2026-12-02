@@ -8,7 +8,10 @@ import {
 } from '../core/format/astro';
 import type { ChartMoment } from '../core/input/chart-input';
 import { checkLine } from '../core/input/check-line';
-import { SIGNS, TERMS } from '../method';
+import { ELEMENT_NAMES, MODALITY_NAMES, ORBS, SIGNS, TERMS, signOf, type ClassicalPlanet } from '../method';
+import { findAspects, type Aspect } from '../core/astro/aspects';
+import { planetCondition } from '../core/astro/condition';
+import { Wheel } from './Wheel';
 import { browserStore } from './ephemeris';
 
 interface Props {
@@ -22,7 +25,7 @@ type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 
 
 export function ChartView({ moment, settings, onSettings, onEdit }: Props) {
   const [state, setState] = useState<State>({ kind: 'loading' });
-  const [tab, setTab] = useState<'planets' | 'houses'>('planets');
+  const [showSeparating, setShowSeparating] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,11 +63,7 @@ export function ChartView({ moment, settings, onSettings, onEdit }: Props) {
       {state.kind === 'ok' && (
         <>
           <ChartHeader chart={state.chart} moment={moment} />
-          <div class="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'planets'} class={tab === 'planets' ? 'tab active' : 'tab'} onClick={() => setTab('planets')}>Планеты</button>
-            <button role="tab" aria-selected={tab === 'houses'} class={tab === 'houses' ? 'tab active' : 'tab'} onClick={() => setTab('houses')}>Дома</button>
-          </div>
-          {tab === 'planets' ? <PlanetsTable chart={state.chart} /> : <HousesTable chart={state.chart} />}
+          <ChartBody chart={state.chart} showSeparating={showSeparating} onToggle={() => setShowSeparating((v) => !v)} />
         </>
       )}
 
@@ -100,13 +99,74 @@ function dignityText(o: ChartObject, chart: Chart) {
   return `днём: ${list(o.dignities.day)}; ночью: ${list(o.dignities.night)}`;
 }
 
+function ChartBody({ chart, showSeparating, onToggle }: { chart: Chart; showSeparating: boolean; onToggle: () => void }) {
+  const all = findAspects(chart.objects);
+  const aspects = showSeparating ? all : all.filter((a) => a.phase !== 'separating');
+  const separatingCount = all.filter((a) => a.phase === 'separating').length;
+  return (
+    <>
+      <Wheel chart={chart} aspects={aspects} />
+      <button type="button" class="secondary toggle" aria-pressed={showSeparating} onClick={onToggle}>
+        {showSeparating ? 'Скрыть расходящиеся аспекты' : `Показать расходящиеся аспекты (${separatingCount})`}
+      </button>
+
+      <h3>Аспекты</h3>
+      <AspectList aspects={aspects} />
+
+      <h3>Планеты</h3>
+      <PlanetsTable chart={chart} />
+
+      <h3>Стихии и кресты</h3>
+      <Balance chart={chart} />
+
+      <details class="houses-details">
+        <summary>Дома</summary>
+        <HousesTable chart={chart} />
+      </details>
+    </>
+  );
+}
+
+const PHASE: Record<string, string> = { applying: 'сходящийся', separating: 'расходящийся', exact: 'точный' };
+
+function AspectList({ aspects }: { aspects: Aspect[] }) {
+  if (!aspects.length) return <p class="muted">Аспектов в пределах орбисов нет.</p>;
+  return (
+    <ul class="rows" aria-label="Аспекты">
+      {aspects.map((a) => {
+        const info = ORBS.aspects.find((x) => x.id === a.type)!;
+        return (
+          <li key={`${a.a}-${a.b}-${a.type}`} class={`row-item ${a.phase === 'separating' ? 'is-sep' : ''}`}>
+            <div class="row-main">
+              <span class="row-name">
+                <span aria-hidden="true" class="glyph">{objectSymbol(a.a)}</span> {objectName(a.a)}{' '}
+                <span class={`asp-sym asp-${a.type}`} aria-hidden="true">{info.symbol}</span> {info.name}{' '}
+                <span aria-hidden="true" class="glyph">{objectSymbol(a.b)}</span> {objectName(a.b)}
+              </span>
+            </div>
+            <div class="row-meta">
+              <span>{PHASE[a.phase]}{a.outOfSign ? ', вне знака' : ''}</span>
+              <span class="mono">орбис {dms(a.orb, false)} из {dms(a.allowed, false)}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const HOUSE_CLASS: Record<string, string> = { angular: 'угловой', succedent: 'последующий', cadent: 'падающий' };
+const SOLAR: Record<string, string> = { cazimi: 'казими (в сердце Солнца)', combust: 'сожжение', under_beams: 'под лучами Солнца' };
+
 function PlanetsTable({ chart }: { chart: Chart }) {
   return (
     <div>
-      <ul class="rows" aria-label="Положения планет и точек">
+      <ul class="rows" aria-label="Планеты и точки">
         {chart.objects.map((o) => {
           const z = zodiacal(o.lon);
+          const sign = signOf(o.lon);
           const dig = dignityText(o, chart);
+          const cond = o.dignities ? planetCondition(o.id as ClassicalPlanet, chart.objects) : null;
           return (
             <li key={o.id} class="row-item">
               <div class="row-main">
@@ -114,16 +174,20 @@ function PlanetsTable({ chart }: { chart: Chart }) {
                 <span class="row-value">{z.degree} <span aria-hidden="true">{z.symbol}</span> {z.sign}</span>
               </div>
               <div class="row-meta">
-                <span>{roman(o.house)} дом{o.nearCusp ? `, у куспида ${roman(o.nearCusp)}` : ''}</span>
-                {o.speed !== undefined && (
-                  <span class="mono">
-                    {formatSpeed(o.speed)} в сутки{o.retrograde ? ', ретроградный' : ''}
-                  </span>
-                )}
+                <span>
+                  {ELEMENT_NAMES[sign.element]}, {MODALITY_NAMES[sign.modality]} знак · {roman(o.house)} дом
+                  {cond ? ` (${HOUSE_CLASS[cond.houseClass]})` : ''}
+                  {o.nearCusp ? `, у куспида ${roman(o.nearCusp)}` : ''}
+                </span>
               </div>
+              {o.speed !== undefined && !o.id.includes('node') && (
+                <div class="row-meta">
+                  <span class="mono">{o.retrograde ? 'ретроградный' : 'прямой'}, {formatSpeed(o.speed)} в сутки</span>
+                </div>
+              )}
               {dig && (
                 <div class="row-meta">
-                  <span>{dig}</span>
+                  <span>{dig}{cond?.solar ? `; ${SOLAR[cond.solar]}` : ''}</span>
                 </div>
               )}
             </li>
@@ -131,9 +195,28 @@ function PlanetsTable({ chart }: { chart: Chart }) {
         })}
       </ul>
       <p class="hint muted">
-        Термы: {TERMS[chart.settings.terms].name}. Триплицитет: управитель по секте карты, водный — Марс (по Лилли).
+        Термы: {TERMS[chart.settings.terms].name}. Триплицитет: управитель по секте карты, водный — Марс (по Лилли). Орбисы — сумма полуорбисов по Лилли.
       </p>
     </div>
+  );
+}
+
+function Balance({ chart }: { chart: Chart }) {
+  const planets = chart.objects.filter((o) => o.dignities);
+  const by = (key: 'element' | 'modality', value: string) => planets.filter((o) => signOf(o.lon)[key] === value);
+  const row = (label: string, list: typeof planets) => (
+    <li key={label} class="balance-row">
+      <span class="balance-label">{label}</span>
+      <span class="mono balance-count">{list.length}</span>
+      <span class="muted">{list.map((o) => objectName(o.id)).join(', ') || '—'}</span>
+    </li>
+  );
+  return (
+    <ul class="balance">
+      {(['fire', 'earth', 'air', 'water'] as const).map((e) => row(ELEMENT_NAMES[e], by('element', e)))}
+      {(['cardinal', 'fixed', 'mutable'] as const).map((m) => row(MODALITY_NAMES[m], by('modality', m)))}
+      <li class="hint muted">Считаются семь планет. Асцендент — {signOf(chart.angles.asc).name.toLowerCase()} ({ELEMENT_NAMES[signOf(chart.angles.asc).element]}).</li>
+    </ul>
   );
 }
 
