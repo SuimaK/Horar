@@ -1,0 +1,22 @@
+{
+  "table": "orbs",
+  "version": "1.0",
+  "description": "Полуорбисы (moieties) планет. Допустимый орбис аспекта пары — сумма полуорбисов обеих планет (ТЗ 3.4).",
+  "source": "Лилли, «Христианская астрология», кн. I, гл. «Об орбисах планет» (с. 107)",
+  "rows": {
+    "sun": 7.5,
+    "moon": 6,
+    "mercury": 3.5,
+    "venus": 3.5,
+    "mars": 3.75,
+    "jupiter": 4.5,
+    "saturn": 4.5
+  },
+  "aspects": [
+    { "id": "conjunction", "name": "соединение", "angle": 0, "symbol": "☌" },
+    { "id": "sextile", "name": "секстиль", "angle": 60, "symbol": "⚹" },
+    { "id": "square", "name": "квадрат", "angle": 90, "symbol": "□" },
+    { "id": "trine", "name": "трин", "angle": 120, "symbol": "△" },
+    { "id": "opposition", "name": "оппозиция", "angle": 180, "symbol": "☍" }
+  ]
+}

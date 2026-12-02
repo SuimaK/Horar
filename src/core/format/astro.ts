@@ -2,7 +2,8 @@
 import { SIGNS, planetInfo, signIndex } from '../../method';
 import type { DignityItem } from '../astro/dignities';
 
-export const SIGN_SYMBOLS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+// U+FE0E — текстовое (не эмодзи) начертание символа.
+export const SIGN_SYMBOLS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'].map((c) => c + '\uFE0E');
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 export const roman = (n: number) => ROMAN[n - 1];
 
@@ -38,7 +39,7 @@ export function formatSpeed(v: number): string {
 }
 
 export const objectName = (id: string) => planetInfo(id)?.name ?? id;
-export const objectSymbol = (id: string) => planetInfo(id)?.symbol ?? '';
+export const objectSymbol = (id: string) => (planetInfo(id)?.symbol ?? '') + '\uFE0E';
 
 export function dignityLabel(d: DignityItem): string {
   switch (d.kind) {

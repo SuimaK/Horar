@@ -174,3 +174,45 @@ label.check input { width: auto; margin-top: 3px; accent-color: var(--accent); }
 .row-meta { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; font-size: 0.875rem; color: var(--muted); margin-top: 2px; }
 .mono { font-family: var(--mono); }
 .score { color: var(--text); }
+
+:root { --asp-conj: #6b5b95; --asp-sext: #2a7f9e; --asp-sq: #b4572e; --asp-tri: #2f7d4f; --asp-opp: #a0306b; --el-fire: #b4572e; --el-earth: #6e6a2f; --el-air: #2a7f9e; --el-water: #3b5aa8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --asp-conj: #b7a6e6; --asp-sext: #7cc7e3; --asp-sq: #f0a07a; --asp-tri: #8fd6a6; --asp-opp: #e98bbd; --el-fire: #f0a07a; --el-earth: #cfc98a; --el-air: #7cc7e3; --el-water: #9db3f0; }
+}
+:root[data-theme='dark'] { --asp-conj: #b7a6e6; --asp-sext: #7cc7e3; --asp-sq: #f0a07a; --asp-tri: #8fd6a6; --asp-opp: #e98bbd; --el-fire: #f0a07a; --el-earth: #cfc98a; --el-air: #7cc7e3; --el-water: #9db3f0; }
+
+.wheel { display: block; width: 100%; max-width: 420px; margin: 8px auto 0; }
+.wheel .ring { fill: none; stroke: var(--border); stroke-width: 1; }
+.wheel .ring.faint { stroke-dasharray: 2 3; }
+.wheel .tick { stroke: var(--border); stroke-width: 1; }
+.wheel .cusp { stroke: var(--muted); stroke-width: 0.6; }
+.wheel .cusp.angle { stroke: var(--text); stroke-width: 1.4; }
+.wheel .sign { font-size: 15px; font-family: 'Segoe UI Symbol', 'Noto Sans Symbols', var(--sans); }
+.wheel .el-fire { fill: var(--el-fire); }
+.wheel .el-earth { fill: var(--el-earth); }
+.wheel .el-air { fill: var(--el-air); }
+.wheel .el-water { fill: var(--el-water); }
+.wheel .house-num { font-size: 8px; fill: var(--muted); }
+.wheel .planet { font-size: 16px; fill: var(--text); font-family: 'Segoe UI Symbol', 'Noto Sans Symbols', var(--sans); }
+.wheel .planet.minor { font-size: 12px; fill: var(--muted); }
+.wheel .retro { font-size: 8px; fill: var(--muted); }
+.wheel .angle-label { font-size: 9px; fill: var(--text); font-weight: 600; }
+.wheel .asp { stroke-width: 1.4; }
+.wheel .asp.sep { stroke-dasharray: 4 3; stroke-width: 1; opacity: 0.8; }
+.asp-conjunction { stroke: var(--asp-conj); color: var(--asp-conj); }
+.asp-sextile { stroke: var(--asp-sext); color: var(--asp-sext); }
+.asp-square { stroke: var(--asp-sq); color: var(--asp-sq); }
+.asp-trine { stroke: var(--asp-tri); color: var(--asp-tri); }
+.asp-opposition { stroke: var(--asp-opp); color: var(--asp-opp); }
+.asp-sym { font-weight: 600; }
+button.toggle { display: block; margin: 8px auto 0; }
+button.toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.chart h3 { font-size: 1rem; margin: 20px 0 4px; }
+.row-item.is-sep .row-name { color: var(--muted); }
+.balance { list-style: none; margin: 0; padding: 0; }
+.balance-row { display: grid; grid-template-columns: 120px 24px 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 0.9375rem; }
+.balance-label { color: var(--text); }
+.balance-count { text-align: right; }
+.balance .hint { margin: 8px 0 0; }
+.houses-details { margin-top: 16px; }
+.houses-details summary { cursor: pointer; font-weight: 600; }

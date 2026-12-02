@@ -1,5 +1,6 @@
 /** Таблицы метода (ТЗ 6.2: во внешних JSON с источником каждой строки). */
 import faces from './faces.json';
+import orbs from './orbs.json';
 import planets from './planets.json';
 import signs from './signs.json';
 import terms from './terms.json';
@@ -51,8 +52,18 @@ export const TERMS = terms.systems as unknown as Record<
 export const FACES = faces as unknown as { source: string; rows: Record<SignId, ClassicalPlanet[]> };
 export const PLANET_INFO = planets.rows as PlanetInfo[];
 
+export type AspectId = 'conjunction' | 'sextile' | 'square' | 'trine' | 'opposition';
+export const ORBS = orbs as unknown as {
+  source: string;
+  rows: Record<ClassicalPlanet, number>;
+  aspects: { id: AspectId; name: string; angle: number; symbol: string }[];
+};
+
+export const ELEMENT_NAMES: Record<Element, string> = { fire: 'огонь', earth: 'земля', air: 'воздух', water: 'вода' };
+export const MODALITY_NAMES: Record<string, string> = { cardinal: 'кардинальный', fixed: 'фиксированный', mutable: 'мутабельный' };
+
 export const METHOD_TABLE_VERSIONS: Record<string, string> = Object.fromEntries(
-  [signs, triplicities, terms, faces, planets].map((t) => [t.table, t.version]),
+  [signs, triplicities, terms, faces, planets, orbs].map((t) => [t.table, t.version]),
 );
 
 export const signIndex = (lon: number) => Math.floor((((lon % 360) + 360) % 360) / 30) % 12;
