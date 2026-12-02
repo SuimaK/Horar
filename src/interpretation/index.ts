@@ -14,9 +14,11 @@ import { speedClass, type TimeFacts } from '../core/astro/timefacts';
 import conditions from './conditions.json';
 import inHouses from './planets-in-houses.json';
 import inSigns from './planets-in-signs.json';
+import houses from './houses.json';
+import signs from './signs.json';
 import things from './things.json';
 
-export const INTERPRETATION_TABLES = { conditions, inHouses, inSigns, things };
+export const INTERPRETATION_TABLES = { conditions, houses, inHouses, inSigns, signs, things };
 
 export type Level = 'strong' | 'moderate' | 'weak';
 export type Motion = 'direct' | 'retrograde' | 'station_retrograde' | 'station_direct';
@@ -152,6 +154,8 @@ export function planetFacts(planet: ClassicalPlanet, chart: Chart, facts: TimeFa
 export interface ThingDescription {
   object: string;
   qualities: string;
+  /** Форма и размер по знаку. */
+  form: string;
   /** Место по планете, знаку, стихии, кресту и дому. */
   place: string[];
   height: string;
@@ -171,17 +175,23 @@ export function describeAsThing(f: PlanetFacts): ThingDescription {
   return {
     object: t.planets[f.planet].object,
     qualities: t.planets[f.planet].qualities,
+    form: signs.rows[f.sign].form,
     place: [
       t.planets[f.planet].place,
-      t.signs[f.sign],
+      signs.rows[f.sign].places,
       t.elementQualities[s.element],
       t.modalities[s.modality as keyof typeof t.modalities],
-      t.houses[String(f.house) as keyof typeof t.houses],
+      houses.rows[String(f.house) as keyof typeof houses.rows].places,
     ],
     height: f.house >= 7 ? t.height.above : t.height.below,
     distance: t.distance[houseClass(f.house)],
-    direction: `Направление по знаку: ${t.directions[f.sign]}. ${t.directionsNote}`,
+    direction: `Направление по знаку: ${signs.rows[f.sign].direction}. ${signs.directionsNote}`,
     state: t.state[essentialLevel(f.dignities)],
     notes,
   };
 }
+
+/** Знак сам по себе (справочник). */
+export const signDescription = (sign: SignId) => signs.rows[sign];
+/** Дом сам по себе (справочник). */
+export const houseDescription = (house: number) => houses.rows[String(house) as keyof typeof houses.rows];

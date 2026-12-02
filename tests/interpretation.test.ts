@@ -8,7 +8,7 @@ import {
 } from '../src/interpretation';
 
 const PLANETS: ClassicalPlanet[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn'];
-const { inSigns, inHouses, conditions, things } = INTERPRETATION_TABLES;
+const { inSigns, inHouses, conditions, things, signs, houses } = INTERPRETATION_TABLES;
 
 /** Все строки таблицы, рекурсивно. */
 const strings = (x: unknown): string[] =>
@@ -31,7 +31,7 @@ describe('тексты описаний', () => {
   });
 
   it('тон по ТЗ 4.3: без стоп-слов и обращения к читателю', () => {
-    for (const s of strings([inSigns.rows, inHouses.rows, conditions, things])) expect(toneProblem(s), s).toBeNull();
+    for (const s of strings([inSigns.rows, inHouses.rows, conditions, things, signs, houses])) expect(toneProblem(s), s).toBeNull();
   });
 
   it('обитель, экзальтация, изгнание и падение в тексте совпадают с таблицей знаков', () => {
@@ -57,6 +57,25 @@ describe('тексты описаний', () => {
   });
 });
 
+describe('знаки и дома сами по себе', () => {
+  it('у каждого знака и дома заполнены все поля', () => {
+    const SF = ['summary', 'nature', 'kind', 'form', 'body', 'colour', 'places', 'direction'];
+    for (const s of SIGNS) for (const k of SF) expect((signs.rows[s.sign] as Record<string, string>)[k], `${s.sign}.${k}`).toMatch(/\S/u);
+    const HF = ['summary', 'people', 'matters', 'things', 'places', 'body', 'colour', 'natural'];
+    for (let h = 1; h <= 12; h++) for (const k of HF) expect((houses.rows as Record<string, Record<string, string>>)[h][k], `${h}.${k}`).toMatch(/\S/u);
+  });
+
+  it('природа знака совпадает с таблицей метода', () => {
+    const EL = { fire: 'Огненный', earth: 'Земной', air: 'Воздушный', water: 'Водный' };
+    const MOD: Record<string, string> = { cardinal: 'кардинальный', fixed: 'фиксированный', mutable: 'мутабельный' };
+    for (const s of SIGNS) {
+      const n = signs.rows[s.sign].nature;
+      expect(n.startsWith(EL[s.element]), s.sign).toBe(true);
+      expect(n).toContain(MOD[s.modality]);
+    }
+  });
+});
+
 describe('вещи и места', () => {
   it('собирает описание вещи', () => {
     const th = describeAsThing({
@@ -65,8 +84,9 @@ describe('вещи и места', () => {
     });
     expect(th.qualities).toContain('Холодное и сухое');
     expect(th.place).toEqual([
-      things.planets.saturn.place, things.signs.capricorn, things.elementQualities.earth, things.modalities.cardinal, things.houses['4'],
+      things.planets.saturn.place, signs.rows.capricorn.places, things.elementQualities.earth, things.modalities.cardinal, houses.rows['4'].places,
     ]);
+    expect(th.form).toBe(signs.rows.capricorn.form);
     expect(th.height).toBe(things.height.below);
     expect(th.distance).toBe(things.distance.angular);
     expect(th.direction).toContain('юг');
