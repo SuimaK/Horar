@@ -4,11 +4,11 @@ import { nodeStore } from '../src/core/astro/ephemeris/node-fetcher';
 import { computeTimeFacts } from '../src/core/astro/timefacts';
 import { SIGNS, type ClassicalPlanet } from '../src/method';
 import {
-  accidentalLevel, describePlanet, essentialLevel, INTERPRETATION_TABLES, planetFacts, type PlanetDescription,
+  accidentalLevel, describeAsThing, describePlanet, essentialLevel, INTERPRETATION_TABLES, planetFacts, type PlanetDescription,
 } from '../src/interpretation';
 
 const PLANETS: ClassicalPlanet[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn'];
-const { inSigns, inHouses, conditions } = INTERPRETATION_TABLES;
+const { inSigns, inHouses, conditions, things } = INTERPRETATION_TABLES;
 
 /** Все строки таблицы, рекурсивно. */
 const strings = (x: unknown): string[] =>
@@ -31,7 +31,7 @@ describe('тексты описаний', () => {
   });
 
   it('тон по ТЗ 4.3: без стоп-слов и обращения к читателю', () => {
-    for (const s of strings([inSigns.rows, inHouses.rows, conditions])) expect(toneProblem(s), s).toBeNull();
+    for (const s of strings([inSigns.rows, inHouses.rows, conditions, things])) expect(toneProblem(s), s).toBeNull();
   });
 
   it('обитель, экзальтация, изгнание и падение в тексте совпадают с таблицей знаков', () => {
@@ -54,6 +54,24 @@ describe('тексты описаний', () => {
         expect(/в своей радости/u.test((inHouses.rows[p] as Record<string, string>)[h]), `${p} в ${h}`).toBe(joys[p] === h);
       }
     }
+  });
+});
+
+describe('вещи и места', () => {
+  it('собирает описание вещи', () => {
+    const th = describeAsThing({
+      planet: 'saturn', sign: 'capricorn', house: 4, dignities: ['domicile'], motion: 'retrograde',
+      speed: 'slow', solar: null, oriental: true, nodes: [],
+    });
+    expect(th.qualities).toContain('Холодное и сухое');
+    expect(th.place).toEqual([
+      things.planets.saturn.place, things.signs.capricorn, things.elementQualities.earth, things.modalities.cardinal, things.houses['4'],
+    ]);
+    expect(th.height).toBe(things.height.below);
+    expect(th.distance).toBe(things.distance.angular);
+    expect(th.direction).toContain('юг');
+    expect(th.state).toBe(things.state.strong);
+    expect(th.notes).toEqual([things.notes.retrograde]);
   });
 });
 
@@ -107,7 +125,8 @@ describe('описания по реальным картам', () => {
       const facts = i % 10 === 0 ? computeTimeFacts(chart, store) : null;
       for (const p of PLANETS) {
         const d: PlanetDescription = describePlanet(planetFacts(p, chart, facts));
-        const all = [d.sign, d.house, ...d.essential, ...d.accidental, ...d.summary];
+        const th = describeAsThing(planetFacts(p, chart, facts));
+        const all = [d.sign, d.house, ...d.essential, ...d.accidental, ...d.summary, ...strings(th)];
         expect(all.every((s) => typeof s === 'string' && s.length > 0)).toBe(true);
         for (const s of all) expect(toneProblem(s), s).toBeNull();
       }

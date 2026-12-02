@@ -14,8 +14,9 @@ import { speedClass, type TimeFacts } from '../core/astro/timefacts';
 import conditions from './conditions.json';
 import inHouses from './planets-in-houses.json';
 import inSigns from './planets-in-signs.json';
+import things from './things.json';
 
-export const INTERPRETATION_TABLES = { conditions, inHouses, inSigns };
+export const INTERPRETATION_TABLES = { conditions, inHouses, inSigns, things };
 
 export type Level = 'strong' | 'moderate' | 'weak';
 export type Motion = 'direct' | 'retrograde' | 'station_retrograde' | 'station_direct';
@@ -144,5 +145,43 @@ export function planetFacts(planet: ClassicalPlanet, chart: Chart, facts: TimeFa
     oriental: planet === 'sun' || planet === 'moon' ? null : diff180(o.lon - sun.lon) < 0,
     nodes,
     moonWaxing: planet === 'moon' && facts ? facts.moon.waxing : undefined,
+  };
+}
+
+/** Планета как вещь: предмет, свойства, место (для карт о пропавших вещах). */
+export interface ThingDescription {
+  object: string;
+  qualities: string;
+  /** Место по планете, знаку, стихии, кресту и дому. */
+  place: string[];
+  height: string;
+  distance: string;
+  direction: string;
+  state: string;
+  notes: string[];
+}
+
+export function describeAsThing(f: PlanetFacts): ThingDescription {
+  const t = things;
+  const s = SIGNS.find((x) => x.sign === f.sign)!;
+  const notes: string[] = [];
+  if (f.motion === 'retrograde' || f.motion === 'station_retrograde') notes.push(t.notes.retrograde);
+  if (f.solar === 'combust') notes.push(t.notes.combust);
+  if (f.solar === 'cazimi') notes.push(t.notes.cazimi);
+  return {
+    object: t.planets[f.planet].object,
+    qualities: t.planets[f.planet].qualities,
+    place: [
+      t.planets[f.planet].place,
+      t.signs[f.sign],
+      t.elementQualities[s.element],
+      t.modalities[s.modality as keyof typeof t.modalities],
+      t.houses[String(f.house) as keyof typeof t.houses],
+    ],
+    height: f.house >= 7 ? t.height.above : t.height.below,
+    distance: t.distance[houseClass(f.house)],
+    direction: `Направление по знаку: ${t.directions[f.sign]}. ${t.directionsNote}`,
+    state: t.state[essentialLevel(f.dignities)],
+    notes,
   };
 }
