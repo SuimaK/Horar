@@ -1,3 +1,4 @@
+import { sanitizeRecord, type SavedChart } from '../core/archive/archive';
 /** Удобства одного устройства (последнее место). Ошибки хранилища не мешают работе. */
 export interface LastPlace {
   placeName?: string;
@@ -70,5 +71,29 @@ export function saveTheme(t: Theme): void {
     localStorage.setItem(THEME_KEY, t);
   } catch {
     /* хранилище недоступно — пропускаем */
+  }
+}
+
+const ARCHIVE_KEY = 'horar.archive.v1';
+
+/** Архив карт на этом устройстве. */
+export function loadArchive(): SavedChart[] {
+  try {
+    const raw = localStorage.getItem(ARCHIVE_KEY);
+    if (!raw) return [];
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v.map(sanitizeRecord).filter((x): x is SavedChart => x !== null) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** false — хранилище недоступно или переполнено. */
+export function saveArchive(list: SavedChart[]): boolean {
+  try {
+    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
   }
 }
