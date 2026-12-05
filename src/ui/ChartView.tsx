@@ -26,11 +26,14 @@ interface Props {
   settings: ChartSettings;
   onSettings: (s: ChartSettings) => void;
   onEdit: () => void;
+  /** Кнопки «Сохранить» и «Поделиться». */
+  actions?: preact.ComponentChildren;
+  title?: string;
 }
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; chart: Chart; facts: TimeFacts | null };
 
-export function ChartView({ moment, settings, onSettings, onEdit }: Props) {
+export function ChartView({ moment, settings, onSettings, onEdit, actions, title }: Props) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [showSeparating, setShowSeparating] = useState(false);
 
@@ -69,11 +72,12 @@ export function ChartView({ moment, settings, onSettings, onEdit }: Props) {
   return (
     <section class="chart" aria-labelledby="chart-title">
       <div class="chart-head">
-        <h2 id="chart-title">Карта</h2>
+        <h2 id="chart-title">{title ?? 'Карта'}</h2>
         <button type="button" class="secondary small" onClick={onEdit}>Изменить ввод</button>
       </div>
       <p class="check-line">{checkLine(moment)}</p>
       {moment.placeName && <p class="muted place">{moment.placeName}</p>}
+      {actions}
 
       {state.kind === 'loading' && <p class="muted">Загрузка таблиц эфемерид…</p>}
       {state.kind === 'error' && <p class="hint error" role="alert">{state.message}</p>}
