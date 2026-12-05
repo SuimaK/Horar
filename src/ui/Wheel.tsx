@@ -3,6 +3,7 @@ import type { Chart } from '../core/astro/chart';
 import { norm360 } from '../core/astro/math';
 import { objectName, objectSymbol, roman, SIGN_SYMBOLS } from '../core/format/astro';
 import { ORBS, SIGNS } from '../method';
+import { PLUTO_PATH } from './Glyph';
 
 const SIZE = 440;
 const C = SIZE / 2;
@@ -18,6 +19,9 @@ const MIN_GAP = 9; // градусов между значками планет
 interface Props {
   chart: Chart;
   aspects: Aspect[];
+  /** Планета, чьи аспекты показаны; null — все. */
+  selected?: string | null;
+  onSelect?: (id: string) => void;
 }
 
 const TENSE = new Set(['square', 'opposition']);
@@ -36,7 +40,7 @@ const degMin = (lon: number) => {
 };
 
 /** Традиционный круг: Асцендент слева, долгота растёт против часовой стрелки. */
-export function Wheel({ chart, aspects }: Props) {
+export function Wheel({ chart, aspects, selected = null, onSelect }: Props) {
   const asc = chart.angles.asc;
   const ang = (lon: number) => ((180 + lon - asc) * Math.PI) / 180;
   const pt = (lon: number, r: number) => {
@@ -81,7 +85,7 @@ export function Wheel({ chart, aspects }: Props) {
   const conjoined = new Set<string>(aspects.filter((a) => a.type === 'conjunction').flatMap((a) => [a.a, a.b]));
 
   return (
-    <svg class="wheel" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`Круг карты, Асцендент ${degMin(asc)} ${SIGNS[Math.floor(asc / 30)].name}`}>
+    <svg class="wheel" viewBox={`-24 -4 ${SIZE + 48} ${SIZE + 8}`} role="img" aria-label={`Круг карты, Асцендент ${degMin(asc)} ${SIGNS[Math.floor(asc / 30)].name}`}>
       <circle cx={C} cy={C} r={R_OUT} class="wheel-bg" />
       {/* кольцо знаков */}
       {SIGNS.map((s, i) => {
@@ -159,15 +163,33 @@ export function Wheel({ chart, aspects }: Props) {
         const [x, y] = pt(p, R_PLANET);
         const [dx, dy] = pt(p, R_DEG);
         const minor = o.id.includes('node') || o.id === 'fortune';
+        const linked = selected && (o.id === selected || aspects.some((a) => a.a === o.id || a.b === o.id));
         return (
-          <g key={o.id} class="planet-g">
+          <g
+            key={o.id}
+            class={`planet-g ${selected === o.id ? 'is-selected' : ''} ${selected && !linked ? 'is-dim' : ''}`}
+            onClick={onSelect ? () => onSelect(o.id) : undefined}
+            role={onSelect ? 'button' : undefined}
+            aria-pressed={onSelect ? selected === o.id : undefined}
+            aria-label={onSelect ? `${objectName(o.id)}: показать аспекты` : undefined}
+          >
+            <circle cx={x} cy={y} r={13} class="hit" />
+            {selected === o.id && <circle cx={x} cy={y} r={13} class="sel-ring" />}
             {line(o.lon, R_SIGN, R_SIGN - 9, 'planet-tick')}
             {line(o.lon, R_ASPECT, R_ASPECT + 4, 'planet-tick')}
             {conjoined.has(o.id) && <circle cx={x} cy={y} r={11} class="conj-ring" />}
-            <text x={x} y={y} class={`planet ${minor ? 'minor' : ''}`} text-anchor="middle" dominant-baseline="central">
-              {objectSymbol(o.id)}
-              <title>{objectName(o.id)}</title>
-            </text>
+            {o.id === 'pluto' ? (
+              <g class="planet-path" transform={`translate(${x - 8} ${y - 8.5}) scale(0.68)`}>
+                <circle cx="12" cy="5.6" r="2.6" />
+                <path d={PLUTO_PATH} />
+                <title>{objectName(o.id)}</title>
+              </g>
+            ) : (
+              <text x={x} y={y} class={`planet ${minor ? 'minor' : ''}`} text-anchor="middle" dominant-baseline="central">
+                {objectSymbol(o.id)}
+                <title>{objectName(o.id)}</title>
+              </text>
+            )}
             {o.retrograde && !o.id.includes('node') ? (
               <text x={x + 8} y={y - 5} class="retro">R</text>
             ) : null}

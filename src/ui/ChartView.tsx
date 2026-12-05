@@ -4,7 +4,7 @@ import type { Dignities } from '../core/astro/dignities';
 import { HouseGridError, HOUSE_SYSTEMS } from '../core/astro/houses';
 import { jdFromUnixMs } from '../core/astro/math';
 import {
-  dignityLabel, dms, formatSpeed, formatZodiacal, objectName, objectSymbol, roman, zodiacal,
+  dignityLabel, dms, formatSpeed, formatZodiacal, objectName, roman, zodiacal,
 } from '../core/format/astro';
 import type { ChartMoment } from '../core/input/chart-input';
 import { checkLine } from '../core/input/check-line';
@@ -16,6 +16,8 @@ import { diff180, unixMsFromJd } from '../core/astro/math';
 import { naiveMsToWall, wallTimeAt } from '../core/time/zoned';
 import { formatDate, formatTime } from '../core/time/format';
 import { Wheel, WheelLegend } from './Wheel';
+import { Glyph } from './Glyph';
+import { useEffect as useEffect2, useRef, useState as useState2 } from 'preact/hooks';
 import { describeAsThing, describePlanet, houseDescription, planetFacts, signDescription } from '../interpretation';
 import { browserStore } from './ephemeris';
 
@@ -117,19 +119,38 @@ function dignityText(o: ChartObject, chart: Chart) {
 function ChartBody({ chart, facts, moment, showSeparating, onToggle }: { chart: Chart; facts: TimeFacts | null; moment: ChartMoment; showSeparating: boolean; onToggle: () => void }) {
   const local = localFormatter(moment);
   const all = findAspects(chart.objects);
-  const aspects = showSeparating ? all : all.filter((a) => a.phase !== 'separating');
+  const shownAll = showSeparating ? all : all.filter((a) => a.phase !== 'separating');
   const separatingCount = all.filter((a) => a.phase === 'separating').length;
+  const [selected, setSelected] = useState2<string | null>(null);
+  const [full, setFull] = useState2(false);
+  const aspects = selected ? shownAll.filter((a) => a.a === selected || a.b === selected) : shownAll;
+  const select = (id: string) => setSelected((cur) => (cur === id ? null : id));
+  const wheel = <Wheel chart={chart} aspects={aspects} selected={selected} onSelect={select} />;
   return (
     <>
       <div class="wheel-box">
-        <Wheel chart={chart} aspects={aspects} />
+        {wheel}
+        <button type="button" class="wheel-expand" aria-label="Увеличить карту" title="Увеличить карту" onClick={() => setFull(true)}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
       </div>
+      <p class="wheel-hint muted">
+        {selected ? (
+          <>
+            Аспекты: {objectName(selected)}.{' '}
+            <button type="button" class="link" onClick={() => setSelected(null)}>Показать все</button>
+          </>
+        ) : (
+          'Нажмите на планету, чтобы оставить только её аспекты.'
+        )}
+      </p>
       <WheelLegend />
       <button type="button" class="secondary toggle" aria-pressed={showSeparating} onClick={onToggle}>
         {showSeparating ? 'Скрыть расходящиеся аспекты' : `Показать расходящиеся аспекты (${separatingCount})`}
       </button>
+      {full && <FullWheel onClose={() => setFull(false)} selected={selected} onReset={() => setSelected(null)}>{wheel}</FullWheel>}
 
-      <h3>Аспекты</h3>
+      <h3>Аспекты{selected ? ` — ${objectName(selected)}` : ''}</h3>
       <AspectList aspects={aspects} />
 
       <h3>Планеты</h3>
@@ -169,9 +190,9 @@ function AspectList({ aspects }: { aspects: Aspect[] }) {
           <li key={`${a.a}-${a.b}-${a.type}`} class={`row-item ${a.phase === 'separating' ? 'is-sep' : ''}`}>
             <div class="row-main">
               <span class="row-name">
-                <span aria-hidden="true" class="glyph">{objectSymbol(a.a)}</span> {objectName(a.a)}{' '}
+                <span aria-hidden="true" class="glyph"><Glyph id={a.a} /></span> {objectName(a.a)}{' '}
                 <span class={`asp-sym asp-${a.type}`} aria-hidden="true">{info.symbol}</span> {info.name}{' '}
-                <span aria-hidden="true" class="glyph">{objectSymbol(a.b)}</span> {objectName(a.b)}
+                <span aria-hidden="true" class="glyph"><Glyph id={a.b} /></span> {objectName(a.b)}
               </span>
             </div>
             <div class="row-meta">
@@ -200,7 +221,7 @@ function PlanetsTable({ chart, facts, local }: { chart: Chart; facts: TimeFacts 
           return (
             <li key={o.id} class="row-item">
               <div class="row-main">
-                <span class="row-name"><span aria-hidden="true" class="glyph">{objectSymbol(o.id)}</span> {objectName(o.id)}</span>
+                <span class="row-name"><span aria-hidden="true" class="glyph"><Glyph id={o.id} /></span> {objectName(o.id)}</span>
                 <span class="row-value">{z.degree} <span aria-hidden="true">{z.symbol}</span> {z.sign}</span>
               </div>
               <div class="row-meta">
@@ -479,7 +500,7 @@ function MoonSection({ chart, facts, local }: { chart: Chart; facts: TimeFacts |
               <span class="mono">{local(e.jd)}</span>
               <span>
                 <span class={`asp-sym asp-${e.type}`} aria-hidden="true">{ORBS.aspects.find((x) => x.id === e.type)!.symbol}</span> {ASPECT_NAME(e.type)} —{' '}
-                <span class="glyph" aria-hidden="true">{objectSymbol(e.planet)}</span> {objectName(e.planet)}
+                <span class="glyph" aria-hidden="true"><Glyph id={e.planet} /></span> {objectName(e.planet)}
               </span>
             </li>
           ))}
@@ -512,6 +533,43 @@ function DayHour({ chart, facts, local }: { chart: Chart; facts: TimeFacts | nul
       )}
       {ascDeg < 3 && <p>Ранний Асцендент: {dms(ascDeg, false)} знака (меньше 3°).</p>}
       {ascDeg > 27 && <p>Поздний Асцендент: {dms(ascDeg, false)} знака (больше 27°).</p>}
+    </div>
+  );
+}
+
+const ZOOMS = [1, 1.5, 2, 3];
+
+/** Карта на весь экран: масштаб кнопками, прокрутка, щипок — средствами браузера. */
+function FullWheel({ children, onClose, selected, onReset }: { children: preact.ComponentChildren; onClose: () => void; selected: string | null; onReset: () => void }) {
+  const [zoom, setZoom] = useState2(0);
+  const scroller = useRef<HTMLDivElement>(null);
+  // После смены масштаба держим центр круга в середине экрана.
+  useEffect2(() => {
+    const el = scroller.current;
+    if (el) el.scrollTo({ left: (el.scrollWidth - el.clientWidth) / 2, top: (el.scrollHeight - el.clientHeight) / 2 });
+  }, [zoom]);
+  useEffect2(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', key);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', key);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+  return (
+    <div class="wheel-full" role="dialog" aria-modal="true" aria-label="Карта крупно">
+      <div class="wheel-full-bar">
+        <button type="button" class="secondary small" onClick={() => setZoom((z) => Math.max(0, z - 1))} disabled={zoom === 0} aria-label="Уменьшить">−</button>
+        <span class="mono">{Math.round(ZOOMS[zoom] * 100)}%</span>
+        <button type="button" class="secondary small" onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoom === ZOOMS.length - 1} aria-label="Увеличить">+</button>
+        {selected && <button type="button" class="secondary small" onClick={onReset}>Все аспекты</button>}
+        <button type="button" class="secondary small close" onClick={onClose}>Закрыть</button>
+      </div>
+      <div class="wheel-full-scroll" ref={scroller}>
+        <div class="wheel-full-inner" style={{ width: `calc(min(100vw, 100vh - 60px) * ${ZOOMS[zoom]})` }}>{children}</div>
+      </div>
     </div>
   );
 }
