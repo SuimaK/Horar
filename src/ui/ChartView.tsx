@@ -20,6 +20,7 @@ import { Glyph } from './Glyph';
 import { useEffect as useEffect2, useRef, useState as useState2 } from 'preact/hooks';
 import { describeAsThing, describePlanet, houseDescription, planetFacts, signDescription } from '../interpretation';
 import { browserStore } from './ephemeris';
+import { MAX_LABEL_LENGTH } from './saved-charts';
 
 interface Props {
   moment: ChartMoment;
@@ -30,11 +31,17 @@ interface Props {
   saved: boolean;
   saveError: boolean;
   onToggleSaved: () => void;
+  label: string;
+  onLabel: (text: string) => void;
+  onShare: () => void;
+  shareStatus: ShareStatus;
 }
+
+export type ShareStatus = null | { kind: 'copied' | 'manual'; url: string };
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; chart: Chart; facts: TimeFacts | null };
 
-export function ChartView({ moment, settings, onSettings, onEdit, saved, saveError, onToggleSaved }: Props) {
+export function ChartView({ moment, settings, onSettings, onEdit, saved, saveError, onToggleSaved, label, onLabel, onShare, shareStatus }: Props) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [showSeparating, setShowSeparating] = useState(false);
 
@@ -84,9 +91,28 @@ export function ChartView({ moment, settings, onSettings, onEdit, saved, saveErr
           >
             {saved ? '★ Сохранена' : '☆ Сохранить'}
           </button>
+          <button type="button" class="secondary small" onClick={onShare}>Поделиться</button>
           <button type="button" class="secondary small" onClick={onEdit}>Изменить ввод</button>
         </div>
       </div>
+      <label class="field chart-label">
+        <span class="label">Подпись{saved ? '' : ' (сохранится вместе с картой)'}</span>
+        <input
+          id="chart-label"
+          type="text"
+          maxLength={MAX_LABEL_LENGTH}
+          placeholder="Короткая подпись для списка"
+          value={label}
+          onInput={(e) => onLabel((e.currentTarget as HTMLInputElement).value)}
+        />
+      </label>
+      {shareStatus?.kind === 'copied' && <p class="hint share-hint" role="status">Ссылка на карту скопирована.</p>}
+      {shareStatus?.kind === 'manual' && (
+        <label class="field share-hint">
+          <span class="label">Ссылка на карту — скопируйте её</span>
+          <input type="text" readOnly value={shareStatus.url} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
+        </label>
+      )}
       {saveError && <p class="hint error" role="alert">Не удалось сохранить карту: хранилище браузера недоступно или переполнено.</p>}
       <p class="check-line">{checkLine(moment)}</p>
       {moment.placeName && <p class="muted place">{moment.placeName}</p>}

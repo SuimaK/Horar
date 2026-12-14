@@ -316,3 +316,13 @@ button.toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--a
 .saved-meta { font-size: 0.8125rem; color: var(--muted); }
 .saved-confirm { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 button.danger { color: var(--error); border-color: var(--error); }
+.saved-head { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.saved-head h2 { margin: 0; }
+.saved-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.saved-label { font-weight: 600; overflow-wrap: anywhere; }
+.saved-empty { margin: 0; font-size: 0.9375rem; }
+.saved .hint { margin: 0 0 8px; }
+.hint.ok { color: var(--muted); }
+.chart-label { margin: 12px 0 4px; }
+.share-hint { margin: 4px 0 8px; }
+p.share-hint { color: var(--muted); }
