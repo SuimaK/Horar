@@ -21,6 +21,8 @@ import { useEffect as useEffect2, useRef, useState as useState2 } from 'preact/h
 import { describeAsThing, describePlanet, houseDescription, planetFacts, signDescription } from '../interpretation';
 import { browserStore } from './ephemeris';
 import { MAX_LABEL_LENGTH } from './saved-charts';
+import { imageFileName, readChartSection, renderChartImage, shareOrDownload } from './share-image';
+import { DISCLAIMER } from './disclaimer';
 
 interface Props {
   moment: ChartMoment;
@@ -33,15 +35,56 @@ interface Props {
   onToggleSaved: () => void;
   label: string;
   onLabel: (text: string) => void;
-  onShare: () => void;
-  shareStatus: ShareStatus;
+  onHome: () => void;
 }
 
-export type ShareStatus = null | { kind: 'copied' | 'manual'; url: string };
+type ShareState =
+  | { kind: 'idle' }
+  | { kind: 'busy' }
+  | { kind: 'ready'; blob: Blob; name: string; title: string }
+  | { kind: 'done'; text: string }
+  | { kind: 'error'; text: string };
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; chart: Chart; facts: TimeFacts | null };
 
-export function ChartView({ moment, settings, onSettings, onEdit, saved, saveError, onToggleSaved, label, onLabel, onShare, shareStatus }: Props) {
+export function ChartView({ moment, settings, onSettings, onEdit, saved, saveError, onToggleSaved, label, onLabel, onHome }: Props) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const [share, setShare] = useState<ShareState>({ kind: 'idle' });
+  useEffect(() => setShare({ kind: 'idle' }), [moment]);
+
+  const finishShare = (r: Awaited<ReturnType<typeof shareOrDownload>>, blob: Blob, name: string, title: string) => {
+    if (r === 'blocked') setShare({ kind: 'ready', blob, name, title });
+    else if (r === 'downloaded') setShare({ kind: 'done', text: `Картинка карты скачана: ${name}.` });
+    else setShare({ kind: 'idle' });
+  };
+  const shareImage = async () => {
+    const section = sectionRef.current;
+    const data = section && readChartSection(section);
+    if (!data?.svg) return;
+    setShare({ kind: 'busy' });
+    try {
+      const clean = label.replace(/\s+/g, ' ').trim();
+      const blob = await renderChartImage(data.svg, {
+        label: clean || undefined,
+        checkLine: checkLine(moment),
+        place: moment.placeName,
+        facts: data.facts,
+        aspects: data.aspects,
+        disclaimer: DISCLAIMER,
+      });
+      const name = imageFileName(moment.local);
+      const title = clean || 'Карта неба — Хорар';
+      finishShare(await shareOrDownload(blob, name, title), blob, name, title);
+    } catch (e) {
+      setShare({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const sendReady = async () => {
+    if (share.kind !== 'ready') return;
+    const { blob, name, title } = share;
+    finishShare(await shareOrDownload(blob, name, title), blob, name, title);
+  };
+
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [showSeparating, setShowSeparating] = useState(false);
 
@@ -78,7 +121,8 @@ export function ChartView({ moment, settings, onSettings, onEdit, saved, saveErr
   }, [moment, settings]);
 
   return (
-    <section class="chart" aria-labelledby="chart-title">
+    <section class="chart" aria-labelledby="chart-title" ref={sectionRef}>
+      <button type="button" class="link back-link" onClick={onHome}>← На главную</button>
       <div class="chart-head">
         <h2 id="chart-title">Карта</h2>
         <div class="chart-actions">
@@ -91,7 +135,9 @@ export function ChartView({ moment, settings, onSettings, onEdit, saved, saveErr
           >
             {saved ? '★ Сохранена' : '☆ Сохранить'}
           </button>
-          <button type="button" class="secondary small" onClick={onShare}>Поделиться</button>
+          <button type="button" class="secondary small" onClick={shareImage} disabled={state.kind !== 'ok' || share.kind === 'busy'}>
+            {share.kind === 'busy' ? 'Готовлю…' : 'Поделиться'}
+          </button>
           <button type="button" class="secondary small" onClick={onEdit}>Изменить ввод</button>
         </div>
       </div>
@@ -106,13 +152,13 @@ export function ChartView({ moment, settings, onSettings, onEdit, saved, saveErr
           onInput={(e) => onLabel((e.currentTarget as HTMLInputElement).value)}
         />
       </label>
-      {shareStatus?.kind === 'copied' && <p class="hint share-hint" role="status">Ссылка на карту скопирована.</p>}
-      {shareStatus?.kind === 'manual' && (
-        <label class="field share-hint">
-          <span class="label">Ссылка на карту — скопируйте её</span>
-          <input type="text" readOnly value={shareStatus.url} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
-        </label>
+      {share.kind === 'ready' && (
+        <p class="hint share-hint" role="status">
+          Картинка готова. <button type="button" class="secondary small" onClick={sendReady}>Отправить картинку</button>
+        </p>
       )}
+      {share.kind === 'done' && <p class="hint share-hint" role="status">{share.text}</p>}
+      {share.kind === 'error' && <p class="hint error" role="alert">{share.text}</p>}
       {saveError && <p class="hint error" role="alert">Не удалось сохранить карту: хранилище браузера недоступно или переполнено.</p>}
       <p class="check-line">{checkLine(moment)}</p>
       {moment.placeName && <p class="muted place">{moment.placeName}</p>}
