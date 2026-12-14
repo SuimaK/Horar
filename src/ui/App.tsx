@@ -2,14 +2,15 @@ import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_SETTINGS, type ChartSettings } from '../core/astro/chart';
 import { validateChartInput, type ChartInputRaw, type ChartMoment } from '../core/input/chart-input';
 import { BuildForm } from './BuildForm';
-import { ChartView, type ShareStatus } from './ChartView';
+import { ChartView } from './ChartView';
 import { SavedCharts } from './SavedCharts';
 import {
-  cleanLabel, deleteChart, findSaved, loadSavedCharts, parseShareUrl, sameChart, saveChart, setLabel, shareUrl, type SavedChart,
+  deleteChart, findSaved, loadSavedCharts, parseShareUrl, sameChart, saveChart, setLabel, type SavedChart,
 } from './saved-charts';
 import { loadSettings, loadTheme, saveSettings, saveTheme, type Theme } from './storage';
 
-export const DISCLAIMER = 'Описание геометрии карты по правилам традиционной астрологии. Не является прогнозом и рекомендацией.';
+import { DISCLAIMER } from './disclaimer';
+export { DISCLAIMER };
 
 /** Карта из ссылки «Поделиться», если приложение открыто по ней. */
 function sharedFromUrl(): { raw: ChartInputRaw; moment: ChartMoment | null; label?: string } | null {
@@ -31,14 +32,12 @@ export function App() {
   const [formKey, setFormKey] = useState(0);
   const [saved, setSaved] = useState<SavedChart[]>(() => loadSavedCharts());
   const [saveError, setSaveError] = useState(false);
-  const [shareStatus, setShareStatus] = useState<ShareStatus>(null);
 
   const build = (m: ChartMoment, r: ChartInputRaw) => {
     const same = moment !== null && sameChart(m, moment);
     setMoment(m);
     setRaw(r);
     setSaveError(false);
-    setShareStatus(null);
     // Подпись остаётся, если карта та же или уже сохранена с подписью.
     const s = findSaved(saved, m);
     if (s) setLabelText(s.label ?? '');
@@ -50,7 +49,6 @@ export function App() {
     setMoment(c.moment);
     setLabelText(c.label ?? '');
     setSaveError(false);
-    setShareStatus(null);
     window.scrollTo?.(0, 0);
   };
   const current = moment ? findSaved(saved, moment) : undefined;
@@ -75,25 +73,14 @@ export function App() {
     deleteChart(c.id);
     setSaved(loadSavedCharts());
   };
-  const share = async () => {
-    if (!raw) return;
-    const url = shareUrl(raw, label, location.origin + location.pathname);
-    const title = cleanLabel(label) ?? 'Карта неба — Хорар';
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title, url });
-        setShareStatus(null);
-        return;
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setShareStatus({ kind: 'copied', url });
-    } catch {
-      setShareStatus({ kind: 'manual', url });
-    }
+  /** Главный экран: чистая форма и список сохранённых. */
+  const goHome = () => {
+    setMoment(null);
+    setRaw(null);
+    setLabelText('');
+    setSaveError(false);
+    setFormKey((k) => k + 1);
+    window.scrollTo?.(0, 0);
   };
   const onImported = () => setSaved(loadSavedCharts());
 
@@ -118,7 +105,7 @@ export function App() {
     <div class="app">
       <header class="app-header">
         <div class="app-title">
-          <h1>Хорар</h1>
+          <h1>{moment ? <a href="./" class="home-link" onClick={(e) => { e.preventDefault(); goHome(); }}>Хорар</a> : 'Хорар'}</h1>
           <p class="subtitle">Карта неба на момент и место</p>
         </div>
         <button type="button" class="theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'} title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}>
@@ -141,8 +128,7 @@ export function App() {
             onToggleSaved={toggleSaved}
             label={label}
             onLabel={changeLabel}
-            onShare={share}
-            shareStatus={shareStatus}
+            onHome={goHome}
           />
         )}
         <div hidden={moment !== null}>
