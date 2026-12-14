@@ -300,3 +300,29 @@ button.toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--a
 .wheel-full-scroll { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
 .wheel-full-inner { margin: 0 auto; }
 .wheel-full-inner .wheel { max-width: none; }
+
+/* Сохранённые карты */
+.chart-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.save-toggle.is-saved { color: var(--accent); border-color: var(--accent); }
+.saved { margin-top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.saved h2 { margin: 0 0 8px; font-size: 1.125rem; }
+.saved-list { list-style: none; margin: 0; padding: 0; }
+.saved-item { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.saved-item:last-child { border-bottom: none; }
+.saved-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: none; border: none; padding: 4px 0; color: var(--text); }
+.saved-open:hover .saved-when { color: var(--accent); }
+.saved-when { font-family: var(--mono); font-size: 0.9375rem; }
+.saved-where { overflow-wrap: anywhere; }
+.saved-meta { font-size: 0.8125rem; color: var(--muted); }
+.saved-confirm { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+button.danger { color: var(--error); border-color: var(--error); }
+.saved-head { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.saved-head h2 { margin: 0; }
+.saved-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.saved-label { font-weight: 600; overflow-wrap: anywhere; }
+.saved-empty { margin: 0; font-size: 0.9375rem; }
+.saved .hint { margin: 0 0 8px; }
+.hint.ok { color: var(--muted); }
+.chart-label { margin: 12px 0 4px; }
+.share-hint { margin: 4px 0 8px; }
+p.share-hint { color: var(--muted); }

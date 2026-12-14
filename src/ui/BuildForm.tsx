@@ -66,11 +66,13 @@ function initialInput(): ChartInputRaw {
 const coordText = (v: number) => String(Number(v.toFixed(4)));
 
 interface Props {
-  onBuild: (m: ChartMoment) => void;
+  onBuild: (m: ChartMoment, raw: ChartInputRaw) => void;
+  /** Данные для правки (например, открытой сохранённой карты). */
+  initial?: ChartInputRaw;
 }
 
-export function BuildForm({ onBuild }: Props) {
-  const [raw, setRaw] = useState<ChartInputRaw>(initialInput);
+export function BuildForm({ onBuild, initial }: Props) {
+  const [raw, setRaw] = useState<ChartInputRaw>(() => (initial ? { ...initial } : initialInput()));
   const [placeQuery, setPlaceQuery] = useState(raw.placeName ?? '');
   const [touched, setTouched] = useState<Set<Field>>(new Set());
   const [submitted, setSubmitted] = useState(false);
@@ -115,7 +117,7 @@ export function BuildForm({ onBuild }: Props) {
     setSubmitted(true);
     if (!result.ok) return;
     saveLastPlace({ placeName: raw.placeName, placeTimeZone: raw.placeTimeZone, latitude: raw.latitude, longitude: raw.longitude });
-    onBuild(result.moment);
+    onBuild(result.moment, raw);
   };
 
   const setNow = () => {
