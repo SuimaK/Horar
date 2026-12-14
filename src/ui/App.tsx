@@ -1,14 +1,49 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_SETTINGS, type ChartSettings } from '../core/astro/chart';
-import type { ChartMoment } from '../core/input/chart-input';
+import type { ChartInputRaw, ChartMoment } from '../core/input/chart-input';
 import { BuildForm } from './BuildForm';
 import { ChartView } from './ChartView';
+import { SavedCharts } from './SavedCharts';
+import { deleteChart, findSaved, loadSavedCharts, saveChart, type SavedChart } from './saved-charts';
 import { loadSettings, loadTheme, saveSettings, saveTheme, type Theme } from './storage';
 
 export const DISCLAIMER = 'Описание геометрии карты по правилам традиционной астрологии. Не является прогнозом и рекомендацией.';
 
 export function App() {
   const [moment, setMoment] = useState<ChartMoment | null>(null);
+  const [raw, setRaw] = useState<ChartInputRaw | null>(null);
+  // Ключ формы: меняется, когда в неё надо подставить данные сохранённой карты.
+  const [formKey, setFormKey] = useState(0);
+  const [saved, setSaved] = useState<SavedChart[]>(() => loadSavedCharts());
+  const [saveError, setSaveError] = useState(false);
+
+  const build = (m: ChartMoment, r: ChartInputRaw) => {
+    setMoment(m);
+    setRaw(r);
+    setSaveError(false);
+  };
+  const open = (c: SavedChart) => {
+    setRaw(c.raw);
+    setFormKey((k) => k + 1);
+    setMoment(c.moment);
+    setSaveError(false);
+    window.scrollTo?.(0, 0);
+  };
+  const current = moment ? findSaved(saved, moment) : undefined;
+  const toggleSaved = () => {
+    if (!moment || !raw) return;
+    if (current) {
+      deleteChart(current.id);
+      setSaveError(false);
+    } else {
+      setSaveError(saveChart(raw, moment) === null);
+    }
+    setSaved(loadSavedCharts());
+  };
+  const remove = (c: SavedChart) => {
+    deleteChart(c.id);
+    setSaved(loadSavedCharts());
+  };
   const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(DEFAULT_SETTINGS));
 
   const [theme, setTheme] = useState<Theme>(loadTheme);
@@ -42,9 +77,20 @@ export function App() {
         </button>
       </header>
       <main>
-        {moment && <ChartView moment={moment} settings={settings} onSettings={changeSettings} onEdit={() => setMoment(null)} />}
+        {moment && (
+          <ChartView
+            moment={moment}
+            settings={settings}
+            onSettings={changeSettings}
+            onEdit={() => setMoment(null)}
+            saved={current !== undefined}
+            saveError={saveError}
+            onToggleSaved={toggleSaved}
+          />
+        )}
         <div hidden={moment !== null}>
-          <BuildForm onBuild={setMoment} />
+          <BuildForm key={formKey} onBuild={build} initial={raw ?? undefined} />
+          <SavedCharts charts={saved} onOpen={open} onDelete={remove} />
         </div>
       </main>
       <footer class="disclaimer">{DISCLAIMER}</footer>

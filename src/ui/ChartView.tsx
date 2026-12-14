@@ -26,11 +26,15 @@ interface Props {
   settings: ChartSettings;
   onSettings: (s: ChartSettings) => void;
   onEdit: () => void;
+  /** Карта уже есть среди сохранённых. */
+  saved: boolean;
+  saveError: boolean;
+  onToggleSaved: () => void;
 }
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; chart: Chart; facts: TimeFacts | null };
 
-export function ChartView({ moment, settings, onSettings, onEdit }: Props) {
+export function ChartView({ moment, settings, onSettings, onEdit, saved, saveError, onToggleSaved }: Props) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [showSeparating, setShowSeparating] = useState(false);
 
@@ -70,8 +74,20 @@ export function ChartView({ moment, settings, onSettings, onEdit }: Props) {
     <section class="chart" aria-labelledby="chart-title">
       <div class="chart-head">
         <h2 id="chart-title">Карта</h2>
-        <button type="button" class="secondary small" onClick={onEdit}>Изменить ввод</button>
+        <div class="chart-actions">
+          <button
+            type="button"
+            class={`secondary small save-toggle${saved ? ' is-saved' : ''}`}
+            aria-pressed={saved}
+            title={saved ? 'Убрать из сохранённых' : 'Сохранить карту на этом устройстве'}
+            onClick={onToggleSaved}
+          >
+            {saved ? '★ Сохранена' : '☆ Сохранить'}
+          </button>
+          <button type="button" class="secondary small" onClick={onEdit}>Изменить ввод</button>
+        </div>
       </div>
+      {saveError && <p class="hint error" role="alert">Не удалось сохранить карту: хранилище браузера недоступно или переполнено.</p>}
       <p class="check-line">{checkLine(moment)}</p>
       {moment.placeName && <p class="muted place">{moment.placeName}</p>}
 
